@@ -1,0 +1,5 @@
+test,bets,return_best,low,high,return_average,return_blind,passes
+"1. Favourites, odds up to 1.50",2602,0.0166,-0.0139,0.0462,-0.0113,,False
+"2. Consensus, alpha 0.05 (published)",31,0.139,-0.3774,0.7076,0.0068,0.008,False
+"3. Consensus, alpha 0.03",369,0.1147,-0.0391,0.2667,0.0285,0.0049,False
+"4. Unlucky teams, gap 0.50",4147,0.0262,-0.0596,0.1155,-0.0429,-0.0124,False
