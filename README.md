@@ -1,4 +1,4 @@
-# Do published betting strategies still work on new data?
+# Can you beat the bookies?
 
 There are several academic papers describing ways to beat the bookmakers, usually with a backtest showing a profit of a few percent. I started this project hoping to find one that worked, and ended up more interested in a different question, which is what happens to these strategies when they are tested on matches their authors never saw. McLean and Pontiff (2016) did something similar for stock market anomalies and found that a good part of the returns disappears.
 
