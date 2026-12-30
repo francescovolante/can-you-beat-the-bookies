@@ -37,13 +37,24 @@ def stay_awake(on: bool) -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if on else 0x80000000)
 
 
+def ask(endpoint: str, key: str, **params):
+    """Like source.call, but a short problem with the connection or the service does not stop the night."""
+    for minutes in (1, 2, 5, 10, 15, 0):
+        status, answer = source.call(endpoint, key, **params)
+        temporary = isinstance(status, str) or status == 429 or status >= 500
+        if not temporary or not minutes:
+            return status, answer
+        print(f"  no answer ({status}), trying again in {minutes} min")
+        time.sleep(minutes * 60)
+
+
 def list_matches(start: datetime, end: datetime, key: str) -> list[dict]:
     """Finished matches of our leagues. One request covers up to nine days of every league."""
     found = {}
     while start < end:
         stop = min(start + timedelta(days=9), end)
         window = {"from": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "to": stop.strftime("%Y-%m-%dT%H:%M:%SZ")}
-        status, fixtures = source.call("fixtures", key, sportId=SOCCER, statusId=2, **window)
+        status, fixtures = ask("fixtures", key, sportId=SOCCER, statusId=2, **window)
         if status not in (200, 404):
             raise RuntimeError(f"the list of matches from {start:%d %B} was refused (answer {status})")
         for match in fixtures if status == 200 else []:
@@ -56,7 +67,7 @@ def list_matches(start: datetime, end: datetime, key: str) -> list[dict]:
 def download(match: dict, key: str) -> list[list]:
     rows = []
     for i in range(0, len(PANEL), 3):
-        status, history = source.call("historical-odds", key, fixtureId=match["fixtureId"], bookmakers=",".join(PANEL[i:i + 3]))
+        status, history = ask("historical-odds", key, fixtureId=match["fixtureId"], bookmakers=",".join(PANEL[i:i + 3]))
         if status not in (200, 404):
             raise RuntimeError(f"the service refused a request (answer {status})")
         if status == 200 and isinstance(history, dict):
@@ -87,16 +98,16 @@ def collect(sample: str, now: datetime) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     plan_file = folder / "plan.json"
     old = json.loads(plan_file.read_text(encoding="utf-8")) if plan_file.exists() else []
-    if sample == "archive" and old:
-        plan = old
-    else:
-        plan = {m["fixtureId"]: m for m in old} | {m["fixtureId"]: m for m in list_matches(first, min(now, last), key)}
-        if sample == "archive":  # the pilot matches never enter the results
-            pilot = source.ROOT / "data" / "pilot" / "plan.json"
-            for match in json.loads(pilot.read_text(encoding="utf-8")) if pilot.exists() else []:
-                plan.pop(match["fixtureId"], None)
-        plan = sorted(plan.values(), key=lambda m: (m["startTime"], m["fixtureId"]))
-        plan_file.write_text(json.dumps(plan, indent=1), encoding="utf-8")
+    since = first
+    if sample == "archive" and old:  # only the last days are listed again, to save requests
+        since = max(first, datetime.fromisoformat(old[-1]["startTime"][:10]).replace(tzinfo=timezone.utc) - timedelta(days=3))
+    plan = {m["fixtureId"]: m for m in old} | {m["fixtureId"]: m for m in list_matches(since, min(now, last), key)}
+    if sample == "archive":  # the pilot matches never enter the results
+        pilot = source.ROOT / "data" / "pilot" / "plan.json"
+        for match in json.loads(pilot.read_text(encoding="utf-8")) if pilot.exists() else []:
+            plan.pop(match["fixtureId"], None)
+    plan = sorted(plan.values(), key=lambda m: (m["startTime"], m["fixtureId"]))
+    plan_file.write_text(json.dumps(plan, indent=1), encoding="utf-8")
     missing = [m for m in plan if not (folder / f"{m['fixtureId']}.csv.gz").exists()]
     print(f"{len(plan):,} finished matches, {len(missing):,} still to download")
     begun = time.time()
