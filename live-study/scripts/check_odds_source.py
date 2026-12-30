@@ -34,12 +34,23 @@ def read_key() -> str:
     return KEY_FILE.read_text().strip()
 
 
+SESSION = requests.Session()  # keeps the connection open between requests
+last_call = float("-inf")
+
+
+def wait_for_turn() -> None:
+    """Requests start at least PAUSE seconds apart: the time spent waiting for an answer counts."""
+    global last_call
+    time.sleep(max(0.0, last_call + PAUSE - time.monotonic()))
+    last_call = time.monotonic()
+
+
 def call(endpoint: str, key: str, **params):
     """Return (status, data). Errors are reported without the address, which contains the key."""
     for _ in range(3):
-        time.sleep(PAUSE)
+        wait_for_turn()
         try:
-            answer = requests.get(f"{BASE}/{endpoint}", params={"apiKey": key, **params}, timeout=180)
+            answer = SESSION.get(f"{BASE}/{endpoint}", params={"apiKey": key, **params}, timeout=(15, 120))
         except requests.RequestException as error:
             return type(error).__name__, None
         if answer.status_code != 429:

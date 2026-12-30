@@ -39,12 +39,12 @@ def stay_awake(on: bool) -> None:
 
 def ask(endpoint: str, key: str, **params):
     """Like source.call, but a short problem with the connection or the service does not stop the night."""
-    for minutes in (1, 2, 5, 10, 15, 0):
+    for minutes in (0.25, 1, 2, 5, 10, 15, 0):
         status, answer = source.call(endpoint, key, **params)
         temporary = isinstance(status, str) or status == 429 or status >= 500
         if not temporary or not minutes:
             return status, answer
-        print(f"  no answer ({status}), trying again in {minutes} min")
+        print(f"  no answer ({status}), trying again in {minutes * 60:.0f} seconds")
         time.sleep(minutes * 60)
 
 
